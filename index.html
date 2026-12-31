@@ -228,7 +228,7 @@ const f=$('#f [name=voucher]');if(!f.value&&list.some(v=>v.code===claimed()))f.v
 document.addEventListener('click',e=>{const c=e.target.dataset.claim;if(!c)return;try{localStorage.voucher=c}catch(x){}$('#f [name=voucher]').value=c;basket();navigator.clipboard?.writeText(c).catch(()=>{});vouchers()});
 /* bestseller bulan ini */
 function best(){const find=n=>D.products.find(p=>p.name===n),card=(p,note)=>`<article>${p.img?`<img class="bi" src="${esc(p.img)}" alt="">`:''}<h3>${esc(p.name)}</h3><p>${note}<br><b>${rp(p.price)}</b></p><button data-add="${esc(p.id)}">Tambah ke keranjang</button></article>`,top=(D.best||[]).filter(b=>find(b.name)).slice(0,1);
-$('#t_best').innerHTML=top.length?`<div class="grid">${top.map((b,i)=>card(find(b.name),`Terlaris ke-${i+1}, ${b.qty} dipesan`)).join('')}</div>`:'<p>Belum ada pesanan bulan ini.</p>';}
+$('#t_best').innerHTML=top.length?`<div class="grid">${top.map((b,i)=>card(find(b.name),`${b.qty} dipesan`)).join('')}</div>`:'<p>Belum ada pesanan bulan ini.</p>';}
 /* kalender hari peringatan (tanggal tetap, HH-BB) */
 const DAYS='01-01 Tahun Baru Masehi;25-01 Hari Gizi Nasional;04-02 Hari Kanker Sedunia;09-02 Hari Pers Nasional;14-02 Hari Kasih Sayang;21-02 Hari Peduli Sampah Nasional;08-03 Hari Perempuan Internasional;09-03 Hari Musik Nasional;22-03 Hari Air Sedunia;30-03 Hari Film Nasional;07-04 Hari Kesehatan Sedunia;21-04 Hari Kartini;22-04 Hari Bumi;23-04 Hari Buku Sedunia;01-05 Hari Buruh;02-05 Hari Pendidikan Nasional;17-05 Hari Buku Nasional;20-05 Hari Kebangkitan Nasional;01-06 Hari Lahir Pancasila;05-06 Hari Lingkungan Hidup Sedunia;29-06 Hari Keluarga Nasional;23-07 Hari Anak Nasional;12-08 Hari Remaja Internasional;14-08 Hari Pramuka;17-08 Hari Kemerdekaan RI;04-09 Hari Pelanggan Nasional;08-09 Hari Aksara Internasional;09-09 Hari Olahraga Nasional;24-09 Hari Tani Nasional;01-10 Hari Kesaktian Pancasila;02-10 Hari Batik Nasional;05-10 HUT TNI;28-10 Hari Sumpah Pemuda;10-11 Hari Pahlawan;12-11 Hari Ayah Nasional;25-11 Hari Guru Nasional;01-12 Hari AIDS Sedunia;22-12 Hari Ibu;25-12 Hari Natal'.split(';');
 function calendar(){const today=new Date().toLocaleDateString('sv'),[y,m,d]=today.split('-').map(Number),two=n=>String(n).padStart(2,'0');
@@ -380,5 +380,82 @@ t.value=t.value.slice(0,s)+v.split('\n').map(l=>!l.trim()?l:/^\*\*.*\*\*$/.test(
 new MutationObserver(()=>{boldify();addBold()}).observe(document.body,{childList:true,subtree:true,characterData:true});boldify();
 start();
 
+</script>
+<style>
+#cat{display:flex!important;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;padding-bottom:10px}
+#cat>article{flex:0 0 min(80%,270px);scroll-snap-align:start}
+.bi{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px}
+#t_testi>:nth-child(5n+1),#t_testi>:nth-child(5n+1) .bubble,#t_foto>:nth-child(5n+1){border-color:#D58A9F!important}
+#t_testi>:nth-child(5n+2),#t_testi>:nth-child(5n+2) .bubble,#t_foto>:nth-child(5n+2){border-color:#4A4F87!important}
+#t_testi>:nth-child(5n+3),#t_testi>:nth-child(5n+3) .bubble,#t_foto>:nth-child(5n+3){border-color:#8fa84a!important}
+#t_testi>:nth-child(5n+4),#t_testi>:nth-child(5n+4) .bubble,#t_foto>:nth-child(5n+4){border-color:#e8a33d!important}
+#t_testi>:nth-child(5n),#t_testi>:nth-child(5n) .bubble,#t_foto>:nth-child(5n){border-color:#3aa6a6!important}
+.dlg{border:3px solid #4A4F87;border-radius:24px;width:min(92vw,420px);max-height:88vh;background:#fff7fa;color:#013739;text-align:center}
+.dlg img{width:140px;height:140px;object-fit:cover;border-radius:18px}
+</style>
+<dialog id="pd" class="dlg"></dialog><dialog id="iv" class="dlg"></dialog>
+<script>
+const FEE=3000,extra={},pd=$('#pd'),iv=$('#iv');let P0,st,q,o;
+const fee=()=>FEE*Object.keys(cart).reduce((t,i)=>t+(extra[i]||0),0);
+totalHtml=t=>{const code=$('#f [name=voucher]').value.trim().toUpperCase(),v=activeVouchers(D.set.voucher).find(v=>v.code===code),cut=v?Math.round(t*v.pct/100):0,f=fee();
+return(v?`<p>Subtotal ${rp(t)}<br>Voucher ${esc(v.code)} (${v.pct}%): -${rp(cut)}</p>`:code?'<p>Kode voucher tidak berlaku.</p>':'')+(f?`<p>Tambahan ${f/FEE} orang: ${rp(f)}</p>`:'')+`<h3>Total bayar ${rp(t-cut+f)}</h3>`};
+let V='';const vars={};
+const list=()=>String(P0.varian||'').split(',').map(v=>v.trim()).filter(Boolean);
+function step(){const pm=(k,n)=>`<button data-x="${k}-" aria-label="Kurangi">−</button> <b>${n}</b> <button data-x="${k}+" aria-label="Tambah">+</button>`,
+kat=esc(P0.cat||(P0.type==='template'?'Template':'Custom')),row=(a,b)=>`<div class="rw"><small>${a}</small><span>${b}</span></div>`,
+h=`<button data-x="close" aria-label="Tutup">✕</button>${P0.img?`<br><img src="${esc(P0.img)}" alt="">`:''}<p><span class="chip">${kat}</span></p><h3>${esc(P0.name)}</h3><p>Tahap ${st} dari 3</p>`;
+pd.innerHTML=h+(st===1?`<p style="white-space:pre-line">${esc(P0.desc||'')}</p><p><b>${rp(P0.price)}</b></p>${list().map(v=>`<button data-v="${esc(v)}" class="${v===V?'sel':''}">${esc(v)}</button>`).join(' ')}<div class="ft"><span>${pm('q',q)}</span><button data-x="next">Lanjut</button></div>`
+:st===2?`<p><b>Tambah orang (opsional)</b><br><small>${rp(FEE)} per orang. Biarkan 0 jika tidak perlu.</small></p><p>${pm('o',o)}</p><div class="ft"><button data-x="back">Kembali</button><button data-x="next">${o?'Lanjut':'Lewati'}</button></div>`
+:`<div class="sum"><b>Ringkasan Pesanan</b>${row('ITEM',esc(P0.name))}${row('KATEGORI',kat)}${row('VARIAN',esc(V||'-'))}${row('HARGA',rp(P0.price))}${o?row('FEE ADDITIONAL '+rp(o*FEE),pm('o',o)):''}${row('JUMLAH',pm('q',q))}</div><div class="tot"><b>TOTAL</b><b>${rp(q*P0.price+o*FEE)}</b></div><button data-x="add" class="go">Tambah ke keranjang</button><br><button data-x="back">Kembali</button>`)}
+document.addEventListener('click',e=>{const b=e.target.closest('#cat [data-add],#t_best [data-add]');if(!b)return;e.stopPropagation();e.preventDefault();P0=D.products.find(p=>p.id===b.dataset.add);st=1;q=1;o=0;V=list()[0]||'';step();pd.showModal()},true);
+pd.onclick=e=>{const{x,v}=e.target.dataset;if(v){V=v;return step()}if(!x)return;if(x==='close')return pd.close();
+if(x==='add'){const i=P0.id;cart[i]=(cart[i]||0)+q;extra[i]=(extra[i]||0)+o;if(V)vars[i]=[...new Set([...(vars[i]||[]),V])];basket();pd.close();location.hash='keranjang';setTimeout(()=>$('#keranjang').scrollIntoView({behavior:'smooth'}),150);return}
+if(x==='next')st++;if(x==='back')st--;if(x==='q+')q++;if(x==='q-'&&q>1)q--;if(x==='o+'&&o<20)o++;if(x==='o-'&&o)o--;step()};
+document.addEventListener('click',e=>{const d=e.target.dataset.del;if(d&&!cart[d])delete extra[d]});
+const api0=api;
+api=(a,x={})=>api0(a,a==='order'?{...x,extra:{...extra},buyer:{...x.buyer,detail:(x.buyer.detail||'')+Object.keys(cart).filter(i=>vars[i]).map(i=>' [Varian '+D.products.find(p=>p.id===i).name+': '+vars[i].join(', ')+']').join('')}}:x).then(r=>{if(a==='status'&&r.inv&&x.id===$('#lf [name=id]').value.trim())setTimeout(()=>{const b=document.createElement('button');b.textContent='Lihat invoice';b.onclick=()=>invoice(r);$('#lr').append(b)});return r});
+const SCSS=`.stk{font-family:'Courier New',monospace;background:#fff;color:#013739;padding:18px 14px;border-left:5px solid #D58A9F;border-right:5px solid #4A4F87;text-align:left}
+.stk:before,.stk:after{content:'';display:block;height:8px;background:repeating-linear-gradient(90deg,#C6DA83 0 10px,#D6E6FD 10px 20px)}
+.stk h2{text-align:center;margin:10px 0;color:#4A4F87}.stk hr{border:0;border-top:2px dashed #013739}
+.stk .r{display:flex;justify-content:space-between;gap:12px;margin:4px 0}.stk .t{background:#D6E6FD;padding:8px;font-weight:700;font-size:1.15em}.stk .c{text-align:center}`;
+function invoice(r){const n=r.inv,d=String(n.detail),m=d.match(/\[Tambah (\d+) orang/),f=m?m[1]*FEE:0,row=(a,b)=>`<div class="r"><span>${a}</span><span>${b}</span></div>`;
+const isi=`<div class="stk"><div class="c"><img src="${document.querySelector('img[alt="Callaa.Studio"]').src}" alt="Logo callaa.studio" style="width:100%;max-width:320px;height:auto;border:0"></div><div class="c">STRUK PESANAN ♡</div><hr>${row('No',esc(n.id))}${row('Tanggal',esc(n.date))}${row('Nama',esc(n.nama))}<hr>${String(r.items).split(', ').map(i=>{const k=i.lastIndexOf(' x');return row(esc(i.slice(0,k)),esc(i.slice(k+1)))}).join('')}${(d.match(/\[Varian [^\]]+/g)||[]).map(v=>`<small>${esc(v.slice(1))}</small><br>`).join('')}<hr>${row('Pesanan',rp(r.total-f))}${f?row(`Tambah ${m[1]} orang`,rp(f)):''}<div class="r t"><span>TOTAL</span><span>${rp(r.total)}</span></div>${row('Status','SELESAI')}<hr><div class="c">Terima kasih sudah memesan ♡</div><hr><div class="c"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D58A9F" stroke-width="2" style="vertical-align:-3px" aria-label="Instagram"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg> callaa.studio</div></div>`;
+iv.innerHTML=`<style>${SCSS}</style>${isi}<button id="ivp">Cetak / simpan PDF</button> <button id="ivc">Tutup</button>`;iv.showModal();
+$('#ivc').onclick=()=>iv.close();$('#ivp').onclick=()=>{const w=open('');if(!w)return alert('Izinkan pop-up untuk mencetak.');w.document.write(`<meta charset="utf-8"><title>Invoice</title><style>body{max-width:340px;margin:auto;print-color-adjust:exact;-webkit-print-color-adjust:exact}${SCSS}</style>${isi}`);w.document.close();const g=w.document.querySelector('img');g.decode().catch(()=>{}).then(()=>w.print())}}
+</script>
+<style>.sel{outline:3px solid #4A4F87}.chip{border:2px solid #4A4F87;border-radius:99px;padding:3px 12px}
+.ft{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.sum{border:3px dashed #4A4F87;border-radius:20px;padding:12px}.rw{display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed #cbd0ee;padding:7px 0}
+.tot{display:flex;justify-content:space-between;background:#fde3ee;color:#b83b7a;border-radius:14px;padding:14px;margin:10px 0;font-size:1.15rem}.go{width:100%}
+body.nobf .bf{display:none}#bfb{position:fixed;left:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:20}</style>
+<style>
+#keranjang fieldset,#keranjang #cart>*,#keranjang input,#keranjang textarea,.dlg,.sum,.tot,#cat article,#t_best article,#t_foto>*,#testimoni .bubble,#testimoni input,#testimoni textarea,#testimoni select,#rate{background:#fff!important}
+#cat>article:nth-child(5n+1),#t_best .grid>article:nth-child(5n+1),#t_foto>*:nth-child(5n+1),#t_testi>*:nth-child(5n+1),#cart>*:nth-child(5n+1),#keranjang input:nth-child(5n+1),#testimoni input:nth-child(5n+1),.sum>.rw:nth-child(5n+1){border-color:#D58A9F!important}
+#t_testi>:nth-child(5n+1) .bubble{border-color:#D58A9F!important}
+#cat>article:nth-child(5n+2),#t_best .grid>article:nth-child(5n+2),#t_foto>*:nth-child(5n+2),#t_testi>*:nth-child(5n+2),#cart>*:nth-child(5n+2),#keranjang input:nth-child(5n+2),#testimoni input:nth-child(5n+2),.sum>.rw:nth-child(5n+2){border-color:#4A4F87!important}
+#t_testi>:nth-child(5n+2) .bubble{border-color:#4A4F87!important}
+#cat>article:nth-child(5n+3),#t_best .grid>article:nth-child(5n+3),#t_foto>*:nth-child(5n+3),#t_testi>*:nth-child(5n+3),#cart>*:nth-child(5n+3),#keranjang input:nth-child(5n+3),#testimoni input:nth-child(5n+3),.sum>.rw:nth-child(5n+3){border-color:#C6DA83!important}
+#t_testi>:nth-child(5n+3) .bubble{border-color:#C6DA83!important}
+#cat>article:nth-child(5n+4),#t_best .grid>article:nth-child(5n+4),#t_foto>*:nth-child(5n+4),#t_testi>*:nth-child(5n+4),#cart>*:nth-child(5n+4),#keranjang input:nth-child(5n+4),#testimoni input:nth-child(5n+4),.sum>.rw:nth-child(5n+4){border-color:#013739!important}
+#t_testi>:nth-child(5n+4) .bubble{border-color:#013739!important}
+#cat>article:nth-child(5n+5),#t_best .grid>article:nth-child(5n+5),#t_foto>*:nth-child(5n+5),#t_testi>*:nth-child(5n+5),#cart>*:nth-child(5n+5),#keranjang input:nth-child(5n+5),#testimoni input:nth-child(5n+5),.sum>.rw:nth-child(5n+5){border-color:#D6E6FD!important}
+#t_testi>:nth-child(5n+5) .bubble{border-color:#D6E6FD!important}
+.dlg{border:4px solid #D58A9F!important}.sum{border-color:#4A4F87!important}.tot{border:3px solid #C6DA83;color:#013739!important;background:#D6E6FD!important}
+#keranjang fieldset{border-color:#C6DA83!important}#keranjang textarea,#testimoni textarea{border-color:#4A4F87!important}#testimoni select{border-color:#C6DA83!important}
+.dlg img,#cat .art,.bi,#t_foto img,#profil img{border:4px solid #D58A9F;box-sizing:border-box}
+#cat>article:nth-child(5n+1) .art,#t_best .grid>article:nth-child(5n+1) .bi,#t_foto>*:nth-child(5n+1) img{border-color:#D58A9F!important}
+#cat>article:nth-child(5n+2) .art,#t_best .grid>article:nth-child(5n+2) .bi,#t_foto>*:nth-child(5n+2) img{border-color:#4A4F87!important}
+#cat>article:nth-child(5n+3) .art,#t_best .grid>article:nth-child(5n+3) .bi,#t_foto>*:nth-child(5n+3) img{border-color:#C6DA83!important}
+#cat>article:nth-child(5n+4) .art,#t_best .grid>article:nth-child(5n+4) .bi,#t_foto>*:nth-child(5n+4) img{border-color:#013739!important}
+#cat>article:nth-child(5n+5) .art,#t_best .grid>article:nth-child(5n+5) .bi,#t_foto>*:nth-child(5n+5) img{border-color:#D6E6FD!important}
+#bfb,.dlg [data-x="next"]{background:#fff!important;color:#013739!important;border:3px solid #D58A9F!important}
+#testimoni h2,#testimoni h3{color:#4A4F87}#testimoni button{background:#D58A9F;border-color:#013739;color:#013739}
+</style>
+<button id="bfb"></button>
+<script>
+const bfSet=off=>{document.body.classList.toggle('nobf',off);$('#bfb').textContent='🦋 '+(off?'Off':'On');try{localStorage.nobf=off?1:''}catch(e){}};
+let off0=false;try{off0=!!localStorage.nobf}catch(e){}bfSet(off0);
+$('#bfb').onclick=()=>bfSet(!document.body.classList.contains('nobf'));
+let ac;document.addEventListener('click',e=>{if(!e.target.closest('button,a,summary,select'))return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.setValueAtTime(880,t);o.frequency.exponentialRampToValueAtTime(1320,t+.08);g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.12)}catch(x){}},true);
 </script>
 </body></html>
